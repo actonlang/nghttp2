@@ -6,13 +6,13 @@ pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
     //const t = target.result;
 
-    var flags = std.ArrayList([]const u8).init(b.allocator);
-    defer flags.deinit();
-
-    const lib = b.addStaticLibrary(.{
+    const lib = b.addLibrary(.{
         .name = "nghttp2",
-        .target = target,
-        .optimize = optimize,
+        .linkage = .static,
+        .root_module = b.createModule(.{
+            .target = target,
+            .optimize = optimize,
+        }),
     });
     lib.addIncludePath(b.path("./lib"));
     lib.addIncludePath(b.path("./lib/includes"));
@@ -63,9 +63,9 @@ pub fn build(b: *std.Build) void {
     lib.addConfigHeader(version_header);
     lib.installConfigHeader(version_header);
 
-    flags.appendSlice(&.{
+    const flags = [_][]const u8{
         "-DHAVE_CONFIG_H",
-    }) catch unreachable;
+    };
 
     const source_files = [_][]const u8{
         "lib/nghttp2_pq.c",
@@ -100,8 +100,9 @@ pub fn build(b: *std.Build) void {
     lib.linkLibCpp();
     lib.installHeader(b.path("lib/includes/nghttp2/nghttp2.h"), "nghttp2/nghttp2.h");
     lib.addCSourceFiles(.{
+        .root = b.path("."),
         .files = &source_files,
-        .flags = flags.items,
+        .flags = &flags,
     });
 
     b.installArtifact(lib);
